@@ -23,6 +23,10 @@ public enum FilterTag: String, Codable, CaseIterable, Identifiable, Sendable {
     case operatorMsg = "operator"
 
     public var id: String { rawValue }
+
+    public var displayKey: String {
+        "tag.\(rawValue)"
+    }
 }
 
 public enum RuleType: String, Codable, Sendable {
@@ -30,6 +34,10 @@ public enum RuleType: String, Codable, Sendable {
     case numberBlock
     case keywordAllow
     case keywordBlock
+
+    public var displayKey: String {
+        "rules.type.\(rawValue)"
+    }
 }
 
 public struct BlockRule: Codable, Identifiable, Sendable, Equatable {

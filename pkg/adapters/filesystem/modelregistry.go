@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/EthanShen10086/msgguard/pkg/ports"
@@ -19,14 +20,14 @@ type ModelRegistry struct {
 }
 
 func NewModelRegistry(dir string) (*ModelRegistry, error) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, err
 	}
 	r := &ModelRegistry{dir: dir, meta: map[string]ports.ModelMeta{}, history: map[string][]ports.ModelMeta{}}
-	if data, err := os.ReadFile(filepath.Join(dir, "registry.json")); err == nil {
+	if data, err := readUnder(dir, "registry.json"); err == nil {
 		_ = json.Unmarshal(data, &r.meta)
 	}
-	if data, err := os.ReadFile(filepath.Join(dir, "history.json")); err == nil {
+	if data, err := readUnder(dir, "history.json"); err == nil {
 		_ = json.Unmarshal(data, &r.history)
 	}
 	return r, nil
@@ -85,11 +86,11 @@ func (r *ModelRegistry) Rollback(ctx context.Context, locale, targetVersion stri
 
 func (r *ModelRegistry) persistLocked() error {
 	data, _ := json.MarshalIndent(r.meta, "", "  ")
-	if err := os.WriteFile(filepath.Join(r.dir, "registry.json"), data, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(r.dir, "registry.json"), data, 0o600); err != nil {
 		return err
 	}
 	hist, _ := json.MarshalIndent(r.history, "", "  ")
-	return os.WriteFile(filepath.Join(r.dir, "history.json"), hist, 0o644)
+	return os.WriteFile(filepath.Join(r.dir, "history.json"), hist, 0o600)
 }
 
 func (r *ModelRegistry) GetLatest(ctx context.Context, locale string) (*ports.ModelMeta, error) {
@@ -103,12 +104,32 @@ func (r *ModelRegistry) GetLatest(ctx context.Context, locale string) (*ports.Mo
 }
 
 func (r *ModelRegistry) GetArtifact(ctx context.Context, version, name string) ([]byte, error) {
+	if !safeSegment(version) || !safeSegment(name) {
+		return nil, fmt.Errorf("invalid artifact path")
+	}
 	for locale := range r.meta {
-		path := filepath.Join(r.dir, locale, version, name)
-		if data, err := os.ReadFile(path); err == nil {
+		if !safeSegment(locale) {
+			continue
+		}
+		if data, err := readUnder(r.dir, filepath.Join(locale, version, name)); err == nil {
 			return data, nil
 		}
 	}
-	path := filepath.Join(r.dir, version, name)
-	return os.ReadFile(path)
+	return readUnder(r.dir, filepath.Join(version, name))
+}
+
+// safeSegment reports whether s is a single, non-traversing path element.
+func safeSegment(s string) bool {
+	return s != "" && s != "." && s != ".." && !strings.ContainsAny(s, "/"+string(rune(92))) && filepath.IsLocal(s)
+}
+
+// readUnder reads rel confined to dir; os.Root rejects paths (including via
+// symlinks) that escape dir, preventing directory traversal.
+func readUnder(dir, rel string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.ReadFile(filepath.ToSlash(rel))
 }
