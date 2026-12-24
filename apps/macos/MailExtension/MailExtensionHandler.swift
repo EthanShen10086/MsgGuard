@@ -29,10 +29,28 @@ final class MailExtensionHandler: NSObject, MEExtension, MEMessageActionHandler 
         let combined = [subject, bodyText].filter { !$0.isEmpty }.joined(separator: "\n")
 
         let result = engine.classify(sender: sender, body: combined, config: config)
+        // Any completed classification proves the extension is enabled in Mail.
+        ExtensionActivity.recordMailExtensionActivity()
         guard result.shouldFilter else {
             completionHandler(nil)
             return
         }
-        completionHandler(MEMessageActionDecision.action(MEMessageAction.moveToTrash))
+        // Count handled spam in the shared stats snapshot (shown by the host app).
+        SyncConfigLoader.saveStatsIncrement(category: result.category)
+
+        let policy = MailSpamActionPolicy.load()
+        completionHandler(MEMessageActionDecision.action(Self.messageAction(for: policy)))
+    }
+
+    /// Maps the user-configurable spam handling policy to a MailKit action.
+    static func messageAction(for policy: MailSpamActionPolicy) -> MEMessageAction {
+        switch policy {
+        case .flag:
+            return MEMessageAction.flag(.red)
+        case .moveToJunk:
+            return MEMessageAction.moveToJunk
+        case .moveToTrash:
+            return MEMessageAction.moveToTrash
+        }
     }
 }

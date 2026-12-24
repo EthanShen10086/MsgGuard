@@ -13,6 +13,10 @@ final class AppState {
     var onboardingCompleted = false
     var userMode: UserMode = .standard
     var lastTraceID = ""
+    /// Last time the system invoked the Message Filter extension (App Group heartbeat).
+    var messageFilterLastActivity: Date?
+    /// User chose "Set up later" during onboarding.
+    var onboardingSkippedSetup = false
     var isPro: Bool { EntitlementManager.shared.isPro }
 
     private let store = BlocklistStore()
@@ -76,6 +80,22 @@ final class AppState {
 
     func refreshStats() async {
         stats = (try? await store.loadStats()) ?? stats
+        refreshExtensionStatus()
+    }
+
+    /// Reads the extension heartbeat written by the Message Filter extension.
+    /// Apple offers no public API to query whether an SMS filter is enabled, so
+    /// observed extension activity is the strongest available evidence.
+    func refreshExtensionStatus() {
+        messageFilterLastActivity = ExtensionActivity.messageFilterLastActivity()
+    }
+
+    /// True when the extension has actually processed at least one message.
+    var extensionVerifiedActive: Bool { messageFilterLastActivity != nil }
+
+    func skipExtensionSetup() {
+        onboardingSkippedSetup = true
+        completeOnboarding()
     }
 
     private func loadUserDefaults() {
