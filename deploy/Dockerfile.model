@@ -1,4 +1,4 @@
-FROM golang:1.26.12-alpine AS builder
+FROM golang:1.27.5-alpine AS builder
 RUN apk add --no-cache git
 ARG VOXERA_KIT_SHA=ca77f678444ab727833dc68359433a3a05356f01
 RUN git clone https://github.com/EthanShen10086/voxera-kit.git /voxera-kit \
@@ -12,7 +12,7 @@ ENV GOWORK=/src/go.work
 ENV CGO_ENABLED=0
 RUN go build -trimpath -ldflags="-s -w" -o /model ./cmd/server
 
-FROM alpine:3.22
+FROM alpine:3.25
 RUN adduser -D -H -u 10001 -g 10001 appuser
 WORKDIR /app
 COPY --from=builder /model /app/model
