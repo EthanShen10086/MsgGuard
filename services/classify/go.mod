@@ -1,3 +1,7 @@
 module github.com/EthanShen10086/msgguard/services/classify
 
-go 1.25.0
+go 1.26.0
+
+require github.com/EthanShen10086/msgguard/pkg/httpserver v0.0.0
+
+replace github.com/EthanShen10086/msgguard/pkg/httpserver => ../../pkg/httpserver

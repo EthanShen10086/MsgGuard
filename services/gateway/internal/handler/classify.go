@@ -21,15 +21,15 @@ import (
 )
 
 type ClassifyHandler struct {
-	classifier   ports.LLMClassifier
-	threatIntel  ports.ThreatIntel
-	breaker      circuitbreaker.CircuitBreaker
-	cache        ports.Cache
-	queue        ports.Queue
-	cfg          *config.Config
-	log          logger.Logger
-	quota        aiquota.Manager
-	flags        featureflag.Store
+	classifier  ports.LLMClassifier
+	threatIntel ports.ThreatIntel
+	breaker     circuitbreaker.CircuitBreaker
+	cache       ports.Cache
+	queue       ports.Queue
+	cfg         *config.Config
+	log         logger.Logger
+	quota       aiquota.Manager
+	flags       featureflag.Store
 }
 
 func NewClassifyHandler(

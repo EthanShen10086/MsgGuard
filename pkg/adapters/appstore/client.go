@@ -53,7 +53,7 @@ func NewClientFromEnv() (*Client, error) {
 	}
 	return &Client{
 		issuerID: issuer, keyID: keyID, bundleID: bundle, privateKey: ec,
-		http: &http.Client{Timeout: 15 * time.Second},
+		http:    &http.Client{Timeout: 15 * time.Second},
 		baseURL: "https://api.storekit.itunes.apple.com",
 	}, nil
 }

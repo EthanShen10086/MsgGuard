@@ -5,6 +5,9 @@ on:
     branches: [staging]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-staging
   cancel-in-progress: true
@@ -12,18 +15,25 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
-      - run: |
+      - env:
+          STAGING_AUTH_SECRET: ${{ secrets.STAGING_AUTH_SECRET }}
+        run: |
+          SECRET="${STAGING_AUTH_SECRET:-staging-placeholder-secret-32chars-min}"
           helm template msgguard deploy/helm/msgguard \
             -f deploy/helm/msgguard/values-staging.yaml \
             -f deploy/helm/msgguard/values-mongodb.yaml \
-            --set auth.secret="${{ secrets.STAGING_AUTH_SECRET || 'staging-placeholder-secret-32chars-min' }}" \
+            --set auth.secret="${SECRET}" \
             | grep -q Deployment
 
   docker-build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -35,6 +45,8 @@ jobs:
   deploy:
     needs: [validate, docker-build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     environment: staging
     steps:
       - uses: actions/checkout@v4
@@ -44,6 +56,7 @@ jobs:
         env:
           KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
           STAGING_AUTH_SECRET: ${{ secrets.STAGING_AUTH_SECRET }}
+          IMAGE_TAG: staging-${{ github.sha }}
         run: |
           if [ -z "$KUBE_CONFIG" ]; then
             echo "::notice::Staging deploy skipped — set KUBE_CONFIG secret."
@@ -54,13 +67,15 @@ jobs:
           helm upgrade --install msgguard deploy/helm/msgguard \
             -f deploy/helm/msgguard/values-staging.yaml \
             -f deploy/helm/msgguard/values-mongodb.yaml \
-            --set image.tag=staging-${{ github.sha }} \
+            --set image.tag="${IMAGE_TAG}" \
             --set auth.secret="${STAGING_AUTH_SECRET:-staging-placeholder-secret-32chars-min}" \
             -n msgguard-staging --create-namespace --wait --timeout 5m
 
   smoke:
     needs: [deploy]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Staging smoke (optional)
         env:

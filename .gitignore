@@ -4,7 +4,26 @@
 .build/
 DerivedData/
 .env
+.env.*
+!.env.example
 *.mlmodel
+
+# Secrets, keys, and certificates
+*.p8
+*.p12
+*.pem
+*.key
+*.crt
+*.cer
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+id_rsa
+id_ed25519
+secrets/
+**/secrets.*
+AuthKey_*.p8
 
 # Xcode — keep generated project in repo for CI
 # *.xcodeproj

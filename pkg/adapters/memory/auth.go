@@ -67,6 +67,9 @@ func ValidateSecret(secret string, env string, allowDev bool) error {
 }
 
 func (a *Auth) Authenticate(ctx context.Context, token string) (*auth.Claims, error) {
+	if a == nil || a.secret == "" {
+		return nil, errors.New("auth not configured")
+	}
 	token = strings.TrimPrefix(token, "Bearer ")
 	parts := strings.Split(token, ".")
 	if len(parts) != 2 {

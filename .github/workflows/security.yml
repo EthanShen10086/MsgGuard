@@ -8,31 +8,81 @@ on:
   schedule:
     - cron: '0 6 * * 1'
 
+permissions:
+  contents: read
+
 jobs:
   gosec:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.25"
+          go-version: "1.26.12"
       - run: go install github.com/securego/gosec/v2/cmd/gosec@latest
       - run: |
           gosec -exclude-dir=vendor -severity medium -confidence medium \
             ./pkg/... ./services/gateway/... ./services/model/...
 
+  govulncheck:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.12"
+      - name: Read voxera-kit pin
+        id: kitpin
+        run: echo "sha=$(cat .github/voxera-kit-pin)" >> "$GITHUB_OUTPUT"
+      - name: Checkout voxera-kit (pinned)
+        env:
+          KIT_SHA: ${{ steps.kitpin.outputs.sha }}
+        run: |
+          git clone https://github.com/EthanShen10086/voxera-kit.git ../voxera-kit
+          cd ../voxera-kit && git checkout "${KIT_SHA}"
+      - run: go install golang.org/x/vuln/cmd/govulncheck@latest
+      - env:
+          GOWORK: ${{ github.workspace }}/go.work
+        run: |
+          for d in pkg/adapters pkg/app pkg/config pkg/httpauth pkg/httpserver pkg/ports \
+                   services/admin services/classify services/feedback services/flywheel \
+                   services/gateway services/model services/rules; do
+            echo "=== govulncheck $d ==="
+            (cd "$d" && govulncheck ./...)
+          done
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks detect --source . --config .gitleaks.toml --redact --verbose
+
   npm-audit:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
       - run: |
-          cd apps/admin && npm ci && npm audit --omit=dev --audit-level=high
+          cd apps/admin && npm ci && npm audit --audit-level=high
 
   helm-secrets-check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - run: |

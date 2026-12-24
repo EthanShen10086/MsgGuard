@@ -60,7 +60,11 @@ func NewRevokingAuth(inner auth.Authenticator, rev *RevocationStore) *RevokingAu
 }
 
 func (r *RevokingAuth) Authenticate(ctx context.Context, token string) (*auth.Claims, error) {
-	if revoked, err := r.rev.IsRevoked(ctx, token); err == nil && revoked {
+	revoked, err := r.rev.IsRevoked(ctx, token)
+	if err != nil {
+		return nil, errors.New("revocation check failed")
+	}
+	if revoked {
 		return nil, errors.New("token revoked")
 	}
 	return r.inner.Authenticate(ctx, token)
