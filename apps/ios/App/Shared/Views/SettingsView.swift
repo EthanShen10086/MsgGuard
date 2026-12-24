@@ -4,15 +4,28 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
             Form {
-                Section(String(localized: "settings.extension")) {
+                Section {
+                    ExtensionStatusBanner()
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                     Toggle(String(localized: "settings.extensionEnabled"), isOn: Binding(
                         get: { appState.extensionEnabled },
                         set: { appState.markExtensionEnabled($0) }
                     ))
+                    Button(String(localized: "dashboard.manageExtension")) {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    }
+                } header: {
+                    Text(String(localized: "settings.extension"))
+                } footer: {
+                    Text(String(localized: "settings.extensionFooter"))
                 }
                 Section(String(localized: "settings.privacy")) {
                     Toggle(String(localized: "settings.cloudLLM"), isOn: Binding(
@@ -59,8 +72,8 @@ struct SettingsView: View {
                             UserDefaults.standard.set($0.rawValue, forKey: AppConstants.UserDefaultsKeys.userMode)
                         }
                     )) {
-                        Text("Standard").tag(UserMode.standard)
-                        Text("Elder").tag(UserMode.elder)
+                        Text(String(localized: "settings.userMode.standard")).tag(UserMode.standard)
+                        Text(String(localized: "settings.userMode.elder")).tag(UserMode.elder)
                     }
                 }
                 Section(String(localized: "settings.subscription")) {
@@ -79,11 +92,15 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    Link(String(localized: "settings.support"), destination: URL(string: "https://msgguard.app/support")!)
-                    Link(String(localized: "settings.privacyPolicy"), destination: URL(string: "https://msgguard.app/privacy")!)
+                    Link(String(localized: "settings.support"), destination: URL(string: "https://msgguard.app/support/")!)
+                    Link(String(localized: "settings.privacyPolicy"), destination: URL(string: "https://msgguard.app/privacy/")!)
                 }
             }
             .navigationTitle(String(localized: "tab.settings"))
+            .onAppear { appState.refreshExtensionStatus() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { appState.refreshExtensionStatus() }
+            }
         }
     }
 }

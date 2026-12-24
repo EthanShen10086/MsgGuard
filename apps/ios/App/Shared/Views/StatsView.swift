@@ -25,11 +25,16 @@ struct StatsView: View {
                     if showAdvancedStats, !appState.stats.byCategory.isEmpty {
                         Chart {
                             ForEach(appState.stats.byCategory.sorted(by: { $0.key < $1.key }), id: \.key) { key, value in
-                                BarMark(x: .value("Category", key), y: .value("Count", value))
+                                BarMark(x: .value(String(localized: "stats.chart.category"), String(localized: String.LocalizationValue("category.\(key)"))), y: .value(String(localized: "stats.chart.count"), value))
                             }
                         }
                         .frame(height: 200)
                         .padding()
+                    } else if showAdvancedStats {
+                        Text(String(localized: "stats.empty"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding()
                     } else if !showAdvancedStats {
                         Text(String(localized: "stats.proRequired"))
                             .font(.caption)

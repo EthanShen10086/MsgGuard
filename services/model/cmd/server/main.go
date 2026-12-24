@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"log"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	fsadapter "github.com/EthanShen10086/msgguard/pkg/adapters/filesystem"
 	memadapters "github.com/EthanShen10086/msgguard/pkg/adapters/memory"
@@ -127,30 +129,29 @@ func (s *server) download(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	version, name := parts[0], parts[2]
-	if strings.Contains(version, "..") || strings.Contains(name, "..") || strings.Contains(name, "/") {
+	if !safeSegment(version) || !safeSegment(name) {
 		http.NotFound(w, r)
 		return
 	}
 	data, err := s.registry.GetArtifact(r.Context(), version, name)
 	if err != nil || data == nil {
 		for _, loc := range []string{"zh-Hans", "en-US"} {
-			fallback := filepath.Join(s.dir, loc, version, name)
-			data, err = os.ReadFile(fallback)
+			data, err = readUnder(filepath.Join(s.dir, loc), filepath.Join(version, name))
 			if err == nil {
 				break
 			}
 		}
 	}
 	if err != nil || data == nil {
-		fallback := filepath.Join(s.dir, "..", "..", "ml", "output", name)
-		data, err = os.ReadFile(fallback)
+		data, err = readUnder(filepath.Join(s.dir, "..", "..", "ml", "output"), name)
 	}
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Write(data)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
 }
 
 func envOr(k, d string) string {
@@ -158,4 +159,19 @@ func envOr(k, d string) string {
 		return v
 	}
 	return d
+}
+
+// safeSegment reports whether s is a single, non-traversing path element.
+func safeSegment(s string) bool {
+	return s != "" && s != "." && s != ".." && !strings.ContainsAny(s, "/"+string(rune(92))) && filepath.IsLocal(s)
+}
+
+// readUnder reads rel confined to dir via os.Root, which rejects traversal.
+func readUnder(dir, rel string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.ReadFile(filepath.ToSlash(rel))
 }

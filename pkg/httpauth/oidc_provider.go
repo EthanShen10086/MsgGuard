@@ -107,7 +107,7 @@ func (p *OIDCProvider) LoginHandler() http.HandlerFunc {
 			Value:    state,
 			Path:     "/",
 			HttpOnly: true,
-			Secure:   r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https"),
+			Secure:   true,
 			SameSite: http.SameSiteLaxMode,
 			MaxAge:   600,
 		})
@@ -131,7 +131,15 @@ func (p *OIDCProvider) CallbackHandler() http.HandlerFunc {
 			http.Error(w, "invalid state", http.StatusBadRequest)
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: oidcStateCookie, Value: "", Path: "/", MaxAge: -1})
+		http.SetCookie(w, &http.Cookie{
+			Name:     oidcStateCookie,
+			Value:    "",
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   true,
+			SameSite: http.SameSiteLaxMode,
+			MaxAge:   -1,
+		})
 
 		tok, err := p.oauth.Exchange(r.Context(), r.URL.Query().Get("code"))
 		if err != nil {

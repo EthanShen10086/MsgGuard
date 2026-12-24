@@ -11,10 +11,10 @@ struct FeedbackView: View {
         Form {
             Section(String(localized: "feedback.details")) {
                 Picker(String(localized: "feedback.category"), selection: $category) {
-                    Text("misclassification").tag("misclassification")
-                    Text("bug").tag("bug")
-                    Text("feature").tag("feature")
-                    Text("appeal").tag("appeal")
+                    Text(String(localized: "feedback.category.misclassification")).tag("misclassification")
+                    Text(String(localized: "feedback.category.bug")).tag("bug")
+                    Text(String(localized: "feedback.category.feature")).tag("feature")
+                    Text(String(localized: "feedback.category.appeal")).tag("appeal")
                 }
                 TextField(String(localized: "feedback.description"), text: $description, axis: .vertical)
                     .lineLimit(3 ... 8)
