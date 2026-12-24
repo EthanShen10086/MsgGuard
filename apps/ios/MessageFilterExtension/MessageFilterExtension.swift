@@ -11,6 +11,8 @@ extension MessageFilterExtension: ILMessageFilterQueryHandling {
         completion: @escaping (ILMessageFilterQueryResponse) -> Void
     ) {
         let signpost = PerformanceMonitor.beginFilter()
+        // Heartbeat: lets the host app verify the filter is enabled (no public API exists for this).
+        ExtensionActivity.recordMessageFilterActivity()
         let response = ILMessageFilterQueryResponse()
 
         if queryRequest.messageBody == nil && queryRequest.sender == nil {
