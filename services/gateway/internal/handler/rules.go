@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -102,7 +103,7 @@ func (h *RulesHandler) writeBundle(w http.ResponseWriter, bundle *ports.RuleBund
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("ETag", `"`+bundle.Checksum+`"`)
 	if len(bundle.Payload) > 0 {
-		w.Write(bundle.Payload)
+		writeBundlePayload(w, bundle)
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{
@@ -110,4 +111,21 @@ func (h *RulesHandler) writeBundle(w http.ResponseWriter, bundle *ports.RuleBund
 		"keywords_block": []string{"免费领取", "中奖", "贷款"},
 		"keywords_allow": []string{"验证码", "verification code"},
 	})
+}
+
+// writeBundlePayload writes a stored rule bundle. Payloads are re-encoded as
+// JSON so only structurally safe JSON (never raw HTML) reaches the client; a
+// non-JSON payload is rejected rather than echoed.
+func writeBundlePayload(w http.ResponseWriter, bundle *ports.RuleBundle) {
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if !json.Valid(bundle.Payload) {
+		http.Error(w, "invalid rule bundle", http.StatusInternalServerError)
+		return
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, bundle.Payload); err != nil {
+		http.Error(w, "invalid rule bundle", http.StatusInternalServerError)
+		return
+	}
+	_, _ = w.Write(compact.Bytes())
 }

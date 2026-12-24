@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 
 	"gopkg.in/yaml.v3"
 )
@@ -80,7 +81,7 @@ type LLM struct {
 }
 
 func Load(path string) (*Config, error) {
-	data, err := os.ReadFile(path)
+	data, err := readConfigFile(path)
 	if err != nil {
 		return Default(), nil
 	}
@@ -109,4 +110,16 @@ func Default() *Config {
 		Observability: Observability{TraceSampleRate: 1.0, MetricsEnabled: true, OTelEndpoint: "localhost:4318"},
 		LLM:           LLM{PrimaryProvider: "qwen", FallbackProvider: "deepseek", DailyQuotaFree: 10},
 	}
+}
+
+// readConfigFile reads the operator-selected config file through an os.Root
+// scoped to its parent directory, so the read cannot escape that directory.
+func readConfigFile(path string) ([]byte, error) {
+	clean := filepath.Clean(path)
+	root, err := os.OpenRoot(filepath.Dir(clean))
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.ReadFile(filepath.Base(clean))
 }

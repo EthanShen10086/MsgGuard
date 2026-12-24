@@ -18,7 +18,7 @@ struct RulesView: View {
             Form {
                 Section(String(localized: "rules.filterTags")) {
                     ForEach(FilterTag.allCases) { tag in
-                        Toggle(tag.rawValue, isOn: Binding(
+                        Toggle(String(localized: String.LocalizationValue(tag.displayKey)), isOn: Binding(
                             get: { appState.filterConfig.enabledTags.contains(tag) },
                             set: { enabled in
                                 if enabled {
@@ -37,24 +37,32 @@ struct RulesView: View {
                             .foregroundStyle(.secondary)
                     }
                     Picker(String(localized: "rules.type"), selection: $newRuleType) {
-                        Text("keywordBlock").tag(RuleType.keywordBlock)
-                        Text("keywordAllow").tag(RuleType.keywordAllow)
-                        Text("numberBlock").tag(RuleType.numberBlock)
-                        Text("numberAllow").tag(RuleType.numberAllow)
+                        Text(String(localized: "rules.type.keywordBlock")).tag(RuleType.keywordBlock)
+                        Text(String(localized: "rules.type.keywordAllow")).tag(RuleType.keywordAllow)
+                        Text(String(localized: "rules.type.numberBlock")).tag(RuleType.numberBlock)
+                        Text(String(localized: "rules.type.numberAllow")).tag(RuleType.numberAllow)
                     }
                     .disabled(!canEditCustomRules)
                     TextField(String(localized: "rules.pattern"), text: $newPattern)
                         .disabled(!canEditCustomRules)
                     Button(String(localized: "rules.add")) {
+                        let pattern = newPattern.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !pattern.isEmpty else { return }
                         guard canEditCustomRules || appState.filterConfig.rules.count < freeRuleLimit else { return }
-                        let rule = BlockRule(type: newRuleType, pattern: newPattern, priority: appState.filterConfig.rules.count)
+                        let rule = BlockRule(type: newRuleType, pattern: pattern, priority: appState.filterConfig.rules.count)
                         appState.filterConfig.rules.append(rule)
                         newPattern = ""
                     }
-                    .disabled(!canEditCustomRules && appState.filterConfig.rules.count >= freeRuleLimit)
+                    .disabled((!canEditCustomRules && appState.filterConfig.rules.count >= freeRuleLimit)
+                        || newPattern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if appState.filterConfig.rules.isEmpty {
+                        Text(String(localized: "rules.empty"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     ForEach(appState.filterConfig.rules) { rule in
                         HStack {
-                            Text("\(rule.type.rawValue): \(rule.pattern)")
+                            Text("\(String(localized: String.LocalizationValue(rule.type.displayKey))): \(rule.pattern)")
                             Spacer()
                             Toggle("", isOn: Binding(
                                 get: { rule.enabled },
