@@ -27,9 +27,9 @@ func shadowStatsSnapshot() map[string]any {
 		rate = float64(disagree) / float64(total)
 	}
 	return map[string]any{
-		"total":               total,
-		"agree":               agree,
-		"disagree":            disagree,
+		"total":                total,
+		"agree":                agree,
+		"disagree":             disagree,
 		"shadow_disagree_rate": rate,
 	}
 }

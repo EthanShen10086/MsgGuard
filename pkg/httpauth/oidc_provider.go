@@ -3,6 +3,8 @@ package httpauth
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -12,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/EthanShen10086/voxera-kit/auth"
+	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 )
 
@@ -21,14 +23,14 @@ const oidcStateCookie = "msgguard_oidc_state"
 
 // OIDCProvider implements authorization-code SSO for the admin console.
 type OIDCProvider struct {
-	enabled   bool
-	oauth     *oauth2.Config
-	verifier  *oidc.IDTokenVerifier
-	adminUI   string
-	admins    map[string]struct{}
-	adminDom  string
-	auth      auth.Authenticator
-	enforce   bool
+	enabled  bool
+	oauth    *oauth2.Config
+	verifier *oidc.IDTokenVerifier
+	adminUI  string
+	admins   map[string]struct{}
+	adminDom string
+	auth     auth.Authenticator
+	enforce  bool
 }
 
 // NewOIDCProviderFromEnv wires Google/Okta/Azure AD style OIDC when credentials are set.
@@ -125,7 +127,7 @@ func (p *OIDCProvider) CallbackHandler() http.HandlerFunc {
 			return
 		}
 		stateCookie, err := r.Cookie(oidcStateCookie)
-		if err != nil || stateCookie.Value == "" || stateCookie.Value != r.URL.Query().Get("state") {
+		if err != nil || stateCookie.Value == "" || !constantTimeEqual(stateCookie.Value, r.URL.Query().Get("state")) {
 			http.Error(w, "invalid state", http.StatusBadRequest)
 			return
 		}
@@ -218,4 +220,10 @@ func randomState() (string, error) {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+
+func constantTimeEqual(a, b string) bool {
+	ah := sha256.Sum256([]byte(a))
+	bh := sha256.Sum256([]byte(b))
+	return subtle.ConstantTimeCompare(ah[:], bh[:]) == 1
 }

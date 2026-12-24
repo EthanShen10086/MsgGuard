@@ -24,8 +24,8 @@ import (
 
 	mgapp "github.com/EthanShen10086/msgguard/pkg/app"
 	"github.com/EthanShen10086/msgguard/pkg/httpauth"
-	gwmw "github.com/EthanShen10086/msgguard/services/gateway/internal/middleware"
 	"github.com/EthanShen10086/msgguard/services/gateway/internal/handler"
+	gwmw "github.com/EthanShen10086/msgguard/services/gateway/internal/middleware"
 )
 
 // Run starts the gateway HTTP server with all middleware wired from Container.
@@ -73,9 +73,16 @@ func Run(c *mgapp.Container) error {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
+	live := func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
+	}
+	mux.HandleFunc("/health", live)
+	mux.HandleFunc("/healthz", live)
+	mux.HandleFunc("/readyz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
 	mux.Handle("/metrics", metrics.HTTPHandler())
 	mux.HandleFunc("/api/v1/auth/token", gwmw.GateBootstrap(authCfg, adminHandler.IssueToken))
@@ -178,16 +185,24 @@ func Run(c *mgapp.Container) error {
 	}
 
 	srv := &http.Server{
-		Addr:         fmt.Sprintf(":%d", c.Config.Gateway.Port),
-		Handler:      kitmw.Chain(mux, mws...),
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 30 * time.Second,
+		Addr:              fmt.Sprintf(":%d", c.Config.Gateway.Port),
+		Handler:           kitmw.Chain(mux, mws...),
+		ReadTimeout:       15 * time.Second,
+		ReadHeaderTimeout: 5 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 	}
 
 	go func() {
+		defer func() {
+			if rec := recover(); rec != nil {
+				c.Log.Error("gateway serve panic", logger.Field{Key: "error", Value: rec})
+			}
+		}()
 		c.Log.Info("gateway listening", logger.Field{Key: "port", Value: c.Config.Gateway.Port})
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			panic(err)
+			c.Log.Error("gateway listen failed", logger.Field{Key: "error", Value: err.Error()})
 		}
 	}()
 

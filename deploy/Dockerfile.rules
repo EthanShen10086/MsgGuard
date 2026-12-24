@@ -1,12 +1,15 @@
-FROM golang:1.25-alpine AS builder
+FROM golang:1.26.12-alpine AS builder
 WORKDIR /src
 COPY go.work go.work.sum ./
 COPY pkg ./pkg
 COPY services/rules ./services/rules
 WORKDIR /src/services/rules
-RUN go build -o /rules ./cmd/server
+ENV CGO_ENABLED=0
+RUN go build -trimpath -ldflags="-s -w" -o /rules ./cmd/server
 
-FROM alpine:3.20
+FROM alpine:3.22
+RUN adduser -D -H -u 10001 -g 10001 appuser
 COPY --from=builder /rules /rules
+USER 10001:10001
 EXPOSE 8081
 CMD ["/rules"]

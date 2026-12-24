@@ -1,6 +1,8 @@
 module github.com/EthanShen10086/msgguard/pkg/config
 
-go 1.25.0
+go 1.26.0
+
+toolchain go1.26.12
 
 require gopkg.in/yaml.v3 v3.0.1
 

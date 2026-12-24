@@ -22,9 +22,9 @@ spec:
                 name: {{ .Chart.Name }}-config
           livenessProbe:
             httpGet:
-              path: /health
+              path: /healthz
               port: {{ .Values.service.port }}
           readinessProbe:
             httpGet:
-              path: /health
+              path: /readyz
               port: {{ .Values.service.port }}

@@ -56,9 +56,17 @@ func (h *EntitlementsHandler) Verify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.verifier == nil {
+		http.Error(w, "verifier unavailable", http.StatusServiceUnavailable)
+		return
+	}
 	result, err := h.verifier.VerifySignedTransaction(req.SignedTransaction, req.ProductID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "invalid signed transaction", http.StatusBadRequest)
+		return
+	}
+	if result == nil || !result.Valid {
+		http.Error(w, "invalid signed transaction", http.StatusBadRequest)
 		return
 	}
 

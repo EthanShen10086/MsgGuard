@@ -14,9 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  packages: write
-  id-token: write
+  contents: read
 
 env:
   REGISTRY: ghcr.io
@@ -24,6 +22,8 @@ env:
 jobs:
   ml-gate:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       CI: "true"
     steps:
@@ -39,6 +39,10 @@ jobs:
   build-push:
     needs: ml-gate
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
       image_prefix: ${{ steps.meta.outputs.image_prefix }}
@@ -51,8 +55,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
-          TAG="${{ github.event.inputs.tag }}"
+          TAG="${INPUT_TAG}"
           if [ -z "$TAG" ]; then
             TAG="${GITHUB_REF_NAME#v}"
           fi
@@ -62,9 +68,10 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           OWNER_LC=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
           echo "image_prefix=ghcr.io/${OWNER_LC}/msgguard" >> "$GITHUB_OUTPUT"
-      - run: |
-          TAG="${{ steps.meta.outputs.tag }}"
-          PREFIX="${{ steps.meta.outputs.image_prefix }}"
+      - env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          PREFIX: ${{ steps.meta.outputs.image_prefix }}
+        run: |
           KIT_SHA=$(cat .github/voxera-kit-pin)
           for svc in gateway model flywheel; do
             docker build -f deploy/Dockerfile.$svc \
@@ -77,6 +84,8 @@ jobs:
   sbom:
     needs: build-push
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - name: Generate SBOM
@@ -93,6 +102,10 @@ jobs:
   cosign:
     needs: build-push
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     steps:
       - uses: sigstore/cosign-installer@v3
       - name: Sign container images
@@ -113,6 +126,8 @@ jobs:
   github-release:
     needs: [build-push, sbom]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -129,6 +144,8 @@ jobs:
   helm-prod-validate:
     needs: ml-gate
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
@@ -143,6 +160,8 @@ jobs:
   canary:
     needs: [build-push]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -167,6 +186,8 @@ jobs:
   deploy-prod:
     needs: [build-push, helm-prod-validate]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -175,6 +196,7 @@ jobs:
         env:
           KUBE_CONFIG_PROD: ${{ secrets.KUBE_CONFIG_PROD }}
           PROD_AUTH_SECRET: ${{ secrets.PROD_AUTH_SECRET }}
+          IMAGE_TAG: ${{ needs.build-push.outputs.tag }}
         run: |
           if [ -z "$KUBE_CONFIG_PROD" ]; then
             echo "::notice::Prod deploy skipped — set KUBE_CONFIG_PROD secret."
@@ -182,7 +204,7 @@ jobs:
           fi
           mkdir -p ~/.kube
           echo "$KUBE_CONFIG_PROD" | base64 -d > ~/.kube/config
-          TAG="${{ needs.build-push.outputs.tag }}"
+          TAG="${IMAGE_TAG}"
           helm upgrade --install msgguard deploy/helm/msgguard \
             -f deploy/helm/msgguard/values-prod.yaml \
             -f deploy/helm/msgguard/values-mtls.yaml \

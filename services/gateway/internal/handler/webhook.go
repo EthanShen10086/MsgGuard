@@ -11,6 +11,8 @@ import (
 	"github.com/EthanShen10086/msgguard/pkg/ports"
 )
 
+const maxWebhookBody = 1 << 20
+
 // WebhookHandler processes App Store Server Notifications V2.
 type WebhookHandler struct {
 	log      logger.Logger
@@ -32,18 +34,26 @@ func (h *WebhookHandler) AppStore(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	body, _ := io.ReadAll(r.Body)
+	r.Body = http.MaxBytesReader(w, r.Body, maxWebhookBody)
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, "invalid body", http.StatusBadRequest)
+		return
+	}
 	var note appStoreNotification
 	if err := json.Unmarshal(body, &note); err != nil || note.SignedPayload == "" {
 		http.Error(w, "signedPayload required", http.StatusBadRequest)
 		return
 	}
-	result, err := h.verifier.VerifySignedTransaction(note.SignedPayload, "com.ethanshen.msgguard.pro.monthly")
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if h.verifier == nil {
+		http.Error(w, "verifier unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	// Device mapping requires prior verify linking transaction to device_id — log for ops.
+	result, err := h.verifier.VerifySignedTransaction(note.SignedPayload, "com.ethanshen.msgguard.pro.monthly")
+	if err != nil {
+		http.Error(w, "invalid signed payload", http.StatusBadRequest)
+		return
+	}
 	h.log.Info("appstore webhook",
 		logger.Field{Key: "transaction_id", Value: result.TransactionID},
 		logger.Field{Key: "product_id", Value: result.ProductID},
