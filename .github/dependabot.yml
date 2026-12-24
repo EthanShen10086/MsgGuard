@@ -27,7 +27,7 @@ updates:
     directory: /apps/admin
     schedule:
       interval: semiannually
-      open-pull-requests-limit: 3
+    open-pull-requests-limit: 3
     groups:
       npm-admin:
         patterns:
@@ -37,7 +37,7 @@ updates:
     directory: /
     schedule:
       interval: semiannually
-      open-pull-requests-limit: 3
+    open-pull-requests-limit: 3
     groups:
       github-actions:
         patterns:
@@ -47,7 +47,7 @@ updates:
     directory: /deploy
     schedule:
       interval: semiannually
-      open-pull-requests-limit: 3
+    open-pull-requests-limit: 3
     groups:
       docker:
         patterns:
@@ -61,7 +61,7 @@ updates:
       - /apps/ios/Packages/SharedModels
     schedule:
       interval: semiannually
-      open-pull-requests-limit: 3
+    open-pull-requests-limit: 3
     groups:
       swift-packages:
         patterns:
@@ -71,7 +71,7 @@ updates:
     directory: /ml
     schedule:
       interval: semiannually
-      open-pull-requests-limit: 3
+    open-pull-requests-limit: 3
     groups:
       pip-ml:
         patterns:
