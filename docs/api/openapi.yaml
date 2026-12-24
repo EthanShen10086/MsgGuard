@@ -12,6 +12,18 @@ paths:
       responses:
         "200":
           description: ok
+  /healthz:
+    get:
+      summary: Liveness probe
+      responses:
+        "200":
+          description: ok
+  /readyz:
+    get:
+      summary: Readiness probe
+      responses:
+        "200":
+          description: ready
   /api/v1/classify:
     post:
       summary: Classify SMS (sync)

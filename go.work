@@ -1,18 +1,21 @@
-go 1.25.0
+go 1.26.0
+
+toolchain go1.26.12
 
 use (
 	./pkg/adapters
 	./pkg/app
 	./pkg/config
 	./pkg/httpauth
+	./pkg/httpserver
 	./pkg/ports
 	./services/admin
+	./services/classify
+	./services/feedback
 	./services/flywheel
 	./services/gateway
-	./services/rules
-	./services/classify
 	./services/model
-	./services/feedback
+	./services/rules
 )
 
 replace (

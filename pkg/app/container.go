@@ -39,22 +39,22 @@ import (
 
 // Container holds all wired dependencies (IoC root).
 type Container struct {
-	Config          *config.Config
-	Log             logger.Logger
-	Tracer          tracing.Tracer
-	FeedbackStore   ports.FeedbackStore
-	RuleStore       ports.RuleStore
-	Cache           ports.Cache
-	Queue           ports.Queue
-	ModelRegistry   ports.ModelRegistry
-	ThreatIntel     ports.ThreatIntel
-	AnalyticsStore  ports.AnalyticsStore
-	LLMClassifier   ports.LLMClassifier
-	Authenticator   auth.Authenticator
-	Authorizer      auth.Authorizer
-	RateLimiter     ratelimiter.RateLimiter
-	CircuitBreaker  circuitbreaker.CircuitBreaker
-	AuditWriter     audit.Writer
+	Config            *config.Config
+	Log               logger.Logger
+	Tracer            tracing.Tracer
+	FeedbackStore     ports.FeedbackStore
+	RuleStore         ports.RuleStore
+	Cache             ports.Cache
+	Queue             ports.Queue
+	ModelRegistry     ports.ModelRegistry
+	ThreatIntel       ports.ThreatIntel
+	AnalyticsStore    ports.AnalyticsStore
+	LLMClassifier     ports.LLMClassifier
+	Authenticator     auth.Authenticator
+	Authorizer        auth.Authorizer
+	RateLimiter       ratelimiter.RateLimiter
+	CircuitBreaker    circuitbreaker.CircuitBreaker
+	AuditWriter       audit.Writer
 	QuotaStore        aiquota.Manager
 	FlagStore         featureflag.Store
 	SubscriptionStore ports.SubscriptionStore

@@ -86,12 +86,12 @@ func (h *AdminHandler) MetricsSummary(w http.ResponseWriter, r *http.Request) {
 	feedback, _ := h.feedback.List(r.Context(), 1000)
 	stats := shadowStatsSnapshot()
 	writeJSON(w, map[string]any{
-		"period_days":           7,
-		"event_counts":          counts,
-		"feedback_total":        len(feedback),
-		"shadow_total":          stats["total"],
-		"shadow_disagree_rate":  stats["shadow_disagree_rate"],
-		"generated_at":          time.Now().UTC(),
+		"period_days":          7,
+		"event_counts":         counts,
+		"feedback_total":       len(feedback),
+		"shadow_total":         stats["total"],
+		"shadow_disagree_rate": stats["shadow_disagree_rate"],
+		"generated_at":         time.Now().UTC(),
 	})
 }
 

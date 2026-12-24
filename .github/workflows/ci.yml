@@ -6,12 +6,17 @@ on:
   pull_request:
     branches: [main, master, staging]
 
+permissions:
+  contents: read
+
 env:
-  VOXERA_KIT_SHA: ${{ vars.VOXERA_KIT_SHA || '58be0db49ee7623b0d05a9df2b0fefcc0d73f6d2' }}
+  VOXERA_KIT_SHA: ${{ vars.VOXERA_KIT_SHA || 'ca77f678444ab727833dc68359433a3a05356f01' }}
 
 jobs:
   swift-packages:
     runs-on: macos-15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -28,6 +33,8 @@ jobs:
 
   macos-mail:
     runs-on: macos-15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -35,23 +42,53 @@ jobs:
 
   go-test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.25"
+          go-version: "1.26.12"
       - name: Read voxera-kit pin
         id: kitpin
         run: echo "sha=$(cat .github/voxera-kit-pin)" >> "$GITHUB_OUTPUT"
       - name: Checkout voxera-kit (pinned)
+        env:
+          KIT_SHA: ${{ steps.kitpin.outputs.sha }}
         run: |
           git clone https://github.com/EthanShen10086/voxera-kit.git ../voxera-kit
-          cd ../voxera-kit && git checkout "${{ steps.kitpin.outputs.sha }}"
+          cd ../voxera-kit && git checkout "${KIT_SHA}"
       - name: Go test (race)
+        env:
+          GOWORK: ${{ github.workspace }}/go.work
         run: |
-          cd pkg/adapters/memory && go test -race ./...
-          cd "$GITHUB_WORKSPACE/pkg/httpauth" && go test -race ./...
-          cd "$GITHUB_WORKSPACE/services/gateway/internal/handler" && go test -race ./...
+          for d in pkg/adapters pkg/app pkg/config pkg/httpauth pkg/httpserver pkg/ports \
+                   services/admin services/classify services/feedback services/flywheel \
+                   services/gateway services/model services/rules; do
+            echo "=== test $d ==="
+            (cd "$d" && go test -race ./...)
+          done
+      - name: go vet
+        env:
+          GOWORK: ${{ github.workspace }}/go.work
+        run: |
+          for d in pkg/adapters pkg/app pkg/config pkg/httpauth pkg/httpserver pkg/ports \
+                   services/admin services/classify services/feedback services/flywheel \
+                   services/gateway services/model services/rules; do
+            echo "=== vet $d ==="
+            (cd "$d" && go vet ./...)
+          done
+      - name: golangci-lint
+        env:
+          GOWORK: ${{ github.workspace }}/go.work
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          for d in pkg/adapters pkg/app pkg/config pkg/httpauth pkg/httpserver pkg/ports \
+                   services/admin services/classify services/feedback services/flywheel \
+                   services/gateway services/model services/rules; do
+            echo "=== lint $d ==="
+            (cd "$d" && golangci-lint run ./...)
+          done
       - name: Go build all services
         env:
           GOWORK: ${{ github.workspace }}/go.work
@@ -60,22 +97,69 @@ jobs:
             echo "=== build $svc ==="
             (cd "services/$svc" && go build ./...)
           done
-          for pkg in app adapters httpauth; do
+          for pkg in app adapters httpauth httpserver; do
             (cd "pkg/$pkg" && go build ./...)
           done
 
+  govulncheck:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.12"
+      - name: Read voxera-kit pin
+        id: kitpin
+        run: echo "sha=$(cat .github/voxera-kit-pin)" >> "$GITHUB_OUTPUT"
+      - name: Checkout voxera-kit (pinned)
+        env:
+          KIT_SHA: ${{ steps.kitpin.outputs.sha }}
+        run: |
+          git clone https://github.com/EthanShen10086/voxera-kit.git ../voxera-kit
+          cd ../voxera-kit && git checkout "${KIT_SHA}"
+      - name: govulncheck
+        env:
+          GOWORK: ${{ github.workspace }}/go.work
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          for d in pkg/adapters pkg/app pkg/config pkg/httpauth pkg/httpserver pkg/ports \
+                   services/admin services/classify services/feedback services/flywheel \
+                   services/gateway services/model services/rules; do
+            echo "=== govulncheck $d ==="
+            (cd "$d" && govulncheck ./...)
+          done
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks detect --source . --config .gitleaks.toml --redact --verbose
+
   admin-web:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
       - run: |
-          cd apps/admin && npm ci && npm run build
+          cd apps/admin && npm ci && npm audit --audit-level=high && npm run build
 
   helm-template:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
@@ -85,6 +169,8 @@ jobs:
 
   ml-benchmark:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       CI: "true"
     steps:
@@ -114,6 +200,8 @@ jobs:
   verify:
     needs: [go-test, ml-benchmark, helm-template]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       CI: "true"
       SKIP_IOS: "true"
@@ -128,7 +216,7 @@ jobs:
           path: ml/output
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.25"
+          go-version: "1.26.12"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -137,9 +225,11 @@ jobs:
         id: kitpin
         run: echo "sha=$(cat .github/voxera-kit-pin)" >> "$GITHUB_OUTPUT"
       - name: Checkout voxera-kit (pinned)
+        env:
+          KIT_SHA: ${{ steps.kitpin.outputs.sha }}
         run: |
           git clone https://github.com/EthanShen10086/voxera-kit.git ../voxera-kit
-          cd ../voxera-kit && git checkout "${{ steps.kitpin.outputs.sha }}"
+          cd ../voxera-kit && git checkout "${KIT_SHA}"
       - run: pip install -r requirements.txt
         working-directory: ml
       - run: bash scripts/verify.sh

@@ -41,21 +41,21 @@ type Features struct {
 }
 
 type Security struct {
-	MTLSAdminRequired     bool   `yaml:"mtls_admin_required"`
-	MTLSClientHeader      string `yaml:"mtls_client_header"`
-	AuthBootstrapEnabled  bool   `yaml:"auth_bootstrap_enabled"`
-	DeviceTokenEnabled    bool   `yaml:"device_token_enabled"`
-	ModelDownloadAuth     bool   `yaml:"model_download_auth"`
+	MTLSAdminRequired    bool   `yaml:"mtls_admin_required"`
+	MTLSClientHeader     string `yaml:"mtls_client_header"`
+	AuthBootstrapEnabled bool   `yaml:"auth_bootstrap_enabled"`
+	DeviceTokenEnabled   bool   `yaml:"device_token_enabled"`
+	ModelDownloadAuth    bool   `yaml:"model_download_auth"`
 }
 
 type Gateway struct {
-	Port           int      `yaml:"port"`
-	RateLimitRPS   float64  `yaml:"rate_limit_rps"`
-	IPWhitelist    []string `yaml:"ip_whitelist"`
-	RulesAddr      string   `yaml:"rules_addr"`
-	ClassifyAddr   string   `yaml:"classify_addr"`
-	ModelAddr      string   `yaml:"model_addr"`
-	FeedbackAddr   string   `yaml:"feedback_addr"`
+	Port         int      `yaml:"port"`
+	RateLimitRPS float64  `yaml:"rate_limit_rps"`
+	IPWhitelist  []string `yaml:"ip_whitelist"`
+	RulesAddr    string   `yaml:"rules_addr"`
+	ClassifyAddr string   `yaml:"classify_addr"`
+	ModelAddr    string   `yaml:"model_addr"`
+	FeedbackAddr string   `yaml:"feedback_addr"`
 }
 
 type Cache struct {

@@ -1,6 +1,8 @@
 module github.com/EthanShen10086/msgguard/services/gateway
 
-go 1.25.0
+go 1.26.0
+
+toolchain go1.26.12
 
 require (
 	github.com/EthanShen10086/msgguard/pkg/app v0.0.0

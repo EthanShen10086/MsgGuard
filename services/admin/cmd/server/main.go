@@ -5,25 +5,28 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"log"
 	"net/http"
 	"os"
 
+	memadapters "github.com/EthanShen10086/msgguard/pkg/adapters/memory"
+	"github.com/EthanShen10086/msgguard/pkg/httpserver"
 	"github.com/EthanShen10086/voxera-kit/aiquota"
 	aiquotaMemory "github.com/EthanShen10086/voxera-kit/aiquota/memory"
 	"github.com/EthanShen10086/voxera-kit/featureflag"
 	ffMemory "github.com/EthanShen10086/voxera-kit/featureflag/memory"
-	memadapters "github.com/EthanShen10086/msgguard/pkg/adapters/memory"
 )
 
 func main() {
 	auth := memadapters.NewAuth(os.Getenv("AUTH_SECRET"))
 	quota := aiquotaMemory.NewStore()
 	flags := ffMemory.NewAdapter()
-	_ = flags.SetFlag(nil, featureflag.Flag{Key: "cloud_llm", Enabled: true, Percentage: 100})
+	_ = flags.SetFlag(context.Background(), featureflag.Flag{Key: "cloud_llm", Enabled: true, Percentage: 100})
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
+	httpserver.RegisterHealth(mux)
 	mux.HandleFunc("/api/v1/admin/quota/whitelist", func(w http.ResponseWriter, r *http.Request) {
 		claims, err := auth.Authenticate(r.Context(), r.Header.Get("Authorization"))
 		if err != nil || !auth.HasRole(r.Context(), claims, "admin") {
@@ -66,5 +69,8 @@ func main() {
 	if port == "" {
 		port = "8085"
 	}
-	http.ListenAndServe(":"+port, mux)
+	handler := httpserver.LimitBody(1 << 20)(httpserver.Recover(mux))
+	if err := httpserver.ListenAndServe(&http.Server{Addr: ":" + port, Handler: handler}); err != nil {
+		log.Fatal(err)
+	}
 }

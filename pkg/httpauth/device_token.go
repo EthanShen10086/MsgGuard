@@ -87,8 +87,8 @@ func (m *MemoryDeviceIssuer) IssueDeviceToken(ctx context.Context, deviceID stri
 		ttl = 30 * 24 * time.Hour
 	}
 	return m.Auth.GenerateToken(ctx, &auth.Claims{
-		UserID: deviceID,
-		Roles:  []string{"device"},
+		UserID:    deviceID,
+		Roles:     []string{"device"},
 		ExpiresAt: time.Now().Add(ttl),
 	})
 }

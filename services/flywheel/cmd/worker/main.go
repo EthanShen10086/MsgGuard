@@ -56,7 +56,14 @@ func main() {
 		}
 		mu.Unlock()
 		if shouldRun {
-			go runPipeline()
+			go func() {
+				defer func() {
+					if rec := recover(); rec != nil {
+						log.Printf("flywheel pipeline panic: %v", rec)
+					}
+				}()
+				runPipeline()
+			}()
 		} else {
 			log.Printf("flywheel: debounced (%d pending, next after %s)", pending, minInterval)
 		}
@@ -68,6 +75,9 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
+	_ = nc.Drain()
+	_ = nc.Flush()
+	nc.Close()
 }
 
 func envOr(k, d string) string {

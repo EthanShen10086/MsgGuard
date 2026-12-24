@@ -11,10 +11,10 @@ import (
 
 // VerificationResult holds parsed JWS metadata from a signed transaction.
 type VerificationResult struct {
-	ProductID    string
+	ProductID     string
 	TransactionID string
-	Valid        bool
-	ExpiresAt    *time.Time
+	Valid         bool
+	ExpiresAt     *time.Time
 }
 
 // Verifier validates App Store signed transactions (JWS parse + optional Apple API).
@@ -28,6 +28,8 @@ func NewVerifier() *Verifier {
 }
 
 // VerifySignedTransaction checks JWS structure and decodes the payload header fields.
+// Verification fails closed: malformed tokens, unexpected algorithms, product
+// mismatches, and expired transactions are rejected.
 func (v *Verifier) VerifySignedTransaction(signedTransaction, productID string) (*VerificationResult, error) {
 	if strings.TrimSpace(signedTransaction) == "" {
 		return nil, errors.New("signed_transaction required")
@@ -58,8 +60,12 @@ func (v *Verifier) VerifySignedTransaction(signedTransaction, productID string) 
 	if err := json.Unmarshal(headerRaw, &header); err != nil {
 		return nil, errors.New("invalid JWS header")
 	}
-	if header.Alg == "" {
+	alg := strings.ToUpper(strings.TrimSpace(header.Alg))
+	if alg == "" {
 		return nil, errors.New("JWS header missing alg")
+	}
+	if alg == "NONE" || alg != "ES256" {
+		return nil, errors.New("unsupported JWS alg")
 	}
 
 	payloadRaw, err := decodeJWSSegment(parts[1])
@@ -71,7 +77,12 @@ func (v *Verifier) VerifySignedTransaction(signedTransaction, productID string) 
 		TransactionID string `json:"transactionId"`
 		ExpiresDate   int64  `json:"expiresDate"`
 	}
-	_ = json.Unmarshal(payloadRaw, &payload)
+	if err := json.Unmarshal(payloadRaw, &payload); err != nil {
+		return nil, errors.New("invalid JWS payload")
+	}
+	if payload.ProductID != "" && payload.ProductID != productID {
+		return nil, errors.New("product_id mismatch")
+	}
 
 	result := &VerificationResult{
 		ProductID:     productID,
@@ -84,6 +95,10 @@ func (v *Verifier) VerifySignedTransaction(signedTransaction, productID string) 
 	if payload.ExpiresDate > 0 {
 		t := time.UnixMilli(payload.ExpiresDate)
 		result.ExpiresAt = &t
+		if time.Now().After(t) {
+			result.Valid = false
+			return result, errors.New("transaction expired")
+		}
 	}
 	return result, nil
 }

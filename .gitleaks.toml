@@ -1,0 +1,21 @@
+title = "MsgGuard gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Benign fixtures, documented placeholders, and local-dev defaults"
+paths = [
+  '''(.*?)(jpg|gif|png|svg|mlmodel)$''',
+  '''apps/admin/package-lock\.json$''',
+  '''go\.sum$''',
+  '''go\.work\.sum$''',
+]
+regexes = [
+  '''msgguard-dev-secret''',
+  '''test-secret-key-for-unit-tests-only''',
+  '''staging-placeholder-secret-32chars-min''',
+  '''prod-placeholder-secret-32-characters-min''',
+  '''CHANGE_ME_PROD_AUTH''',
+  '''dev-secret-goes-here-32chars-min''',
+]

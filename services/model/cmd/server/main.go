@@ -4,15 +4,16 @@ package main
 import (
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 
 	fsadapter "github.com/EthanShen10086/msgguard/pkg/adapters/filesystem"
 	memadapters "github.com/EthanShen10086/msgguard/pkg/adapters/memory"
 	"github.com/EthanShen10086/msgguard/pkg/httpauth"
+	"github.com/EthanShen10086/msgguard/pkg/httpserver"
 	"github.com/EthanShen10086/msgguard/pkg/ports"
 )
 
@@ -20,13 +21,21 @@ func main() {
 	dir := envOr("MODEL_STORAGE_PATH", "../../deploy/models")
 	reg, err := fsadapter.NewModelRegistry(dir)
 	if err != nil {
-		panic(err)
+		log.Fatal(err)
 	}
-	auth := memadapters.NewAuth(envOr("AUTH_SECRET", "msgguard-dev-secret"))
+	authSecret := envOr("AUTH_SECRET", "")
+	allowDev := os.Getenv("MSGGUARD_ENV") != "production" && os.Getenv("MSGGUARD_ENV") != "prod"
+	if err := memadapters.ValidateSecret(authSecret, os.Getenv("MSGGUARD_ENV"), allowDev); err != nil && !allowDev {
+		log.Fatal(err)
+	}
+	if authSecret == "" && allowDev {
+		authSecret = "msgguard-dev-secret"
+	}
+	auth := memadapters.NewAuthWithOptions(authSecret, allowDev)
 	modelAuth := os.Getenv("MODEL_DOWNLOAD_AUTH_REQUIRED") == "true"
 	srv := &server{registry: reg, dir: dir}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
+	httpserver.RegisterHealth(mux)
 	mux.HandleFunc("/api/v1/models/latest", srv.latest)
 	mux.HandleFunc("/api/v1/models/register", httpauth.RequirePermission(auth, auth, "models", "write", srv.register))
 	if modelAuth {
@@ -35,13 +44,15 @@ func main() {
 		mux.HandleFunc("/api/v1/models/", srv.route)
 	}
 	port := envOr("PORT", "8083")
-	http.ListenAndServe(":"+port, mux)
+	handler := httpserver.LimitBody(1 << 20)(httpserver.Recover(mux))
+	if err := httpserver.ListenAndServe(&http.Server{Addr: ":" + port, Handler: handler}); err != nil {
+		log.Fatal(err)
+	}
 }
 
 type server struct {
 	registry ports.ModelRegistry
 	dir      string
-	mu       sync.Mutex
 }
 
 func (s *server) route(w http.ResponseWriter, r *http.Request) {
@@ -74,11 +85,11 @@ func (s *server) latest(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("ETag", meta.Checksum)
 	json.NewEncoder(w).Encode(map[string]any{
 		"version": meta.Version, "locale": meta.Locale,
-		"checksum": meta.Checksum,
-		"url":      "/api/v1/models/" + meta.Version + "/download/spam_classifier.mlmodel",
-		"bayes_url": "/api/v1/models/" + meta.Version + "/download/bayes_model.json",
+		"checksum":       meta.Checksum,
+		"url":            "/api/v1/models/" + meta.Version + "/download/spam_classifier.mlmodel",
+		"bayes_url":      "/api/v1/models/" + meta.Version + "/download/bayes_model.json",
 		"featurizer_url": "/api/v1/models/" + meta.Version + "/download/coreml_featurizer.json",
-		"minIOS":   "17.0",
+		"minIOS":         "17.0",
 	})
 }
 
@@ -87,7 +98,11 @@ func (s *server) register(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	body, _ := io.ReadAll(r.Body)
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, "invalid body", http.StatusBadRequest)
+		return
+	}
 	var meta ports.ModelMeta
 	if err := json.Unmarshal(body, &meta); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -112,6 +127,10 @@ func (s *server) download(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	version, name := parts[0], parts[2]
+	if strings.Contains(version, "..") || strings.Contains(name, "..") || strings.Contains(name, "/") {
+		http.NotFound(w, r)
+		return
+	}
 	data, err := s.registry.GetArtifact(r.Context(), version, name)
 	if err != nil || data == nil {
 		for _, loc := range []string{"zh-Hans", "en-US"} {

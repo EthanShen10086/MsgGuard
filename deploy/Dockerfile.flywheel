@@ -1,15 +1,20 @@
-FROM golang:1.25-alpine AS builder
+FROM golang:1.26.12-alpine AS builder
 WORKDIR /src
 COPY services/flywheel ./services/flywheel
 WORKDIR /src/services/flywheel
-RUN go mod tidy
-RUN go build -o /flywheel-worker ./cmd/worker
+ENV CGO_ENABLED=0
+RUN go mod download
+RUN go build -trimpath -ldflags="-s -w" -o /flywheel-worker ./cmd/worker
 
 FROM python:3.11-slim
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin appuser
 WORKDIR /app/ml
-RUN apt-get update && apt-get install -y --no-install-recommends make bash && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends make bash \
+    && rm -rf /var/lib/apt/lists/*
 COPY ml/requirements.txt /app/ml/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 COPY --from=builder /flywheel-worker /usr/local/bin/flywheel-worker
+RUN chown -R 10001:10001 /app
+USER 10001:10001
 ENV ML_ROOT=/app/ml
 CMD ["flywheel-worker"]

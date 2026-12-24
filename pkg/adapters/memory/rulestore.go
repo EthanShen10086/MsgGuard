@@ -9,8 +9,8 @@ import (
 )
 
 type RuleStore struct {
-	mu       sync.RWMutex
-	latest   *ports.RuleBundle
+	mu        sync.RWMutex
+	latest    *ports.RuleBundle
 	byVersion map[string]*ports.RuleBundle
 }
 
