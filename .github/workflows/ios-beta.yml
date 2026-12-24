@@ -22,7 +22,7 @@ jobs:
       contents: read
     environment: testflight
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check ASC secrets
         id: asc
         env:
