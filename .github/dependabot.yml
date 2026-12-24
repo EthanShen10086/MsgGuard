@@ -16,17 +16,18 @@ updates:
       - /services/model
       - /services/rules
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       go-modules:
         patterns:
           - "*"
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 3
 
   - package-ecosystem: npm
     directory: /apps/admin
     schedule:
-      interval: weekly
+      interval: monthly
+      open-pull-requests-limit: 3
     groups:
       npm-admin:
         patterns:
@@ -35,7 +36,8 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+      open-pull-requests-limit: 3
     groups:
       github-actions:
         patterns:
@@ -44,7 +46,8 @@ updates:
   - package-ecosystem: docker
     directory: /deploy
     schedule:
-      interval: weekly
+      interval: monthly
+      open-pull-requests-limit: 3
     groups:
       docker:
         patterns:
@@ -57,7 +60,8 @@ updates:
       - /apps/ios/Packages/FilterEngine
       - /apps/ios/Packages/SharedModels
     schedule:
-      interval: weekly
+      interval: monthly
+      open-pull-requests-limit: 3
     groups:
       swift-packages:
         patterns:
@@ -66,7 +70,8 @@ updates:
   - package-ecosystem: pip
     directory: /ml
     schedule:
-      interval: weekly
+      interval: monthly
+      open-pull-requests-limit: 3
     groups:
       pip-ml:
         patterns:
